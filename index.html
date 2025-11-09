@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Rakshak Security System</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #1a1a2e; color: #fff; margin: 0; padding: 0; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .login-box { max-width: 400px; margin: 100px auto; background: #16213e; padding: 30px; border-radius: 10px; box-shadow: 0 0 15px #0f3460; }
+        .dashboard { display: none; max-width: 900px; margin: 40px auto; }
+        .access-log { background: #0f3460; padding: 15px; margin: 10px 0; border-radius: 8px; }
+        button { background: #e94560; border: none; padding: 10px 20px; color: white; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: none; }
+        h1, h2, h3 { color: #fff; }
+        .door-box { background: #16213e; padding: 20px; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- LOGIN SCREEN -->
+        <div class="login-box" id="loginScreen">
+            <h2>🔐 Rakshak Security Login</h2>
+            <input type="text" id="username" placeholder="Username">
+            <input type="password" id="password" placeholder="Password">
+            <button onclick="login()">LOGIN</button>
+            <p id="loginError" style="color: red;"></p>
+        </div>
+
+```
+    <!-- DASHBOARD -->
+    <div class="dashboard" id="dashboard">
+        <h1>🏠 Rakshak Security Dashboard</h1>
+        <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+            <div class="door-box" style="flex: 1; min-width: 250px;">
+                <h3>Door Status</h3>
+                <p id="doorStatus">🔒 LOCKED</p>
+                <button onclick="unlockDoor()">🔓 UNLOCK DOOR</button>
+            </div>
+            <div style="flex: 2; min-width: 400px;">
+                <h3>Recent Access Log</h3>
+                <div id="accessLogs"></div>
+            </div>
+        </div>
+        <button onclick="logout()" style="margin-top: 30px; background: #ff4c4c;">Logout</button>
+    </div>
+</div>
+
+<script>
+    let authToken = null;
+
+    // --- LOGIN FUNCTION ---
+    async function login() {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value.trim();
+
+        const response = await fetch('http://localhost:3000/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            authToken = data.token;
+            localStorage.setItem('token', authToken);
+            showDashboard();
+            loadAccessLogs();
+        } else {
+            document.getElementById('loginError').innerText = 'Invalid credentials';
+        }
+    }
+
+    // --- DISPLAY DASHBOARD ---
+    function showDashboard() {
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'block';
+    }
+
+    // --- UNLOCK DOOR ---
+    async function unlockDoor() {
+        const response = await fetch('http://localhost:3000/api/unlock', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + authToken
+            }
+        });
+
+        if (response.ok) {
+            document.getElementById('doorStatus').innerText = '🔓 UNLOCKED';
+            setTimeout(() => {
+                document.getElementById('doorStatus').innerText = '🔒 LOCKED';
+            }, 5000);
+            loadAccessLogs();
+        } else {
+            alert('Failed to unlock door.');
+        }
+    }
+
+    // --- LOAD ACCESS LOGS ---
+    async function loadAccessLogs() {
+        const response = await fetch('http://localhost:3000/api/access-logs', {
+            headers: { 'Authorization': 'Bearer ' + authToken }
+        });
+
+        if (response.ok) {
+            const logs = await response.json();
+            const logsDiv = document.getElementById('accessLogs');
+            logsDiv.innerHTML = '';
+
+            logs.forEach(log => {
+                logsDiv.innerHTML += `
+                    <div class="access-log">
+                        <strong>${log.method}</strong> - 
+                        User ID: ${log.user_id} <br>
+                        ${log.timestamp}
+                    </div>
+                `;
+            });
+        }
+    }
+
+    // --- LOGOUT ---
+    function logout() {
+        localStorage.removeItem('token');
+        location.reload();
+    }
+
+    // --- AUTO LOGOUT TIMER (2 hrs inactivity) ---
+    let inactivityTimer;
+    function resetTimer() {
+        clearTimeout(inactivityTimer);
+        inactivityTimer = setTimeout(logout, 2 * 60 * 60 * 1000); // 2 hours
+    }
+    document.addEventListener('mousemove', resetTimer);
+    document.addEventListener('keypress', resetTimer);
+</script>
+```
+
+</body>
+</html>
